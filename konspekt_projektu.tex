@@ -1,0 +1,48 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{amsmath}
+\usepackage{geometry}
+\geometry{a4paper, margin=2cm}
+
+\title{\vspace{-1.5cm}Symulacja przepustowości i opóźnień w rozproszonych systemach kolejkowych}
+\author{Jakub Łaski, Tomasz Maleta}
+\date{}
+
+\begin{document}
+
+\maketitle
+\vspace{-1.5cm}
+
+\section*{Cel projektu}
+Celem projektu jest stworzenie symulacji modelującej przepływ i asynchroniczne przetwarzanie zadań w architekturze klient-serwer z centralnym brokerem wiadomości. Symulacja pozwoli badać wpływ różnych czynników na opóźnienia i straty pakietów w systemie rozproszonym. Użytkownik będzie mógł modyfikować parametry w czasie rzeczywistym, obserwując powstawanie zatorów (bottleneck) i zmiany w ogólnej przepustowości systemu.
+
+\section*{Model symulacji}
+Zaimplementowany algorytm zdarzeniowy (event-driven) pozwala na interaktywne sterowanie następującymi parametrami:
+\begin{itemize}
+    \item \textbf{Częstotliwość żądań (Message Rate):} liczba wiadomości generowanych w jednostce czasu. Wysokie wartości symulują piki ruchu drastycznie obciążające kolejkę brokera.
+    \item \textbf{Czas przetwarzania (Processing Time):} czas, na jaki serwer zostaje zablokowany podczas obsługi żądania. Dłuższy czas obniża zdolność systemu do odbierania nowych wiadomości.
+    \item \textbf{Pojemność kolejki (Max Queue Size):} rozmiar centralnego bufora. Jego przekroczenie skutkuje bezpowrotnym zrzucaniem nowo nadchodzących pakietów (Packet Drop).
+    \item \textbf{Liczba serwerów (Workers):} dostępne węzły obliczeniowe. Zwiększanie tej wartości w locie pozwala symulować skalowanie poziome (scale-out) i odciążanie bufora.
+\end{itemize}
+
+\section*{Model matematyczny symulacji}
+Algorytm działania środowiska opiera się na matematycznym modelu \textbf{M/M/c} z teorii kolejek. Symulacja przeliczana jest w dyskretnych krokach czasowych z przyrostem $dt$:
+
+\begin{enumerate}
+    \item \textbf{Generowanie żądań:} Prawdopodobieństwo wygenerowania nowej wiadomości przez pojedynczego klienta wynosi $P = \lambda \cdot dt$, gdzie parametr $\lambda$ odpowiada za globalną częstotliwość (Message Rate).
+    \item \textbf{Buforowanie (FIFO):} Przesłane pakiety trafiają w kolejności zgłoszeń do brokera. Przyjmując długość kolejki jako $L$, a jej limit jako $Q_{max}$: 
+    \begin{itemize}
+        \item Jeśli $L < Q_{max}$, pakiet zostaje zakolejkowany.
+        \item Jeśli $L \ge Q_{max}$, pakiet jest odrzucany, a licznik strat rośnie.
+    \end{itemize}
+    \item \textbf{Przetwarzanie (Serwer):} Dostępny serwer pobiera pakiet i przechodzi w stan zajętości na czas $T_p$ (Processing Time). Z każdym krokiem $dt$ czas operacji jest redukowany: 
+    \[ T_{left} = T_{left} - dt \]
+    Gdy $T_{left} \le 0$, serwer powraca do puli wolnych instancji i odsyła wynik (Response) do klienta.
+    \item \textbf{Agregacja metryk:} W czasie rzeczywistym logowane jest całkowite opóźnienie dla każdej poprawnie przetworzonej wiadomości: 
+    \[ Delay = T_{response} - T_{creation} \]
+    Na tej podstawie wyliczana jest średnia latencja oraz całkowita przepustowość wyrażona w przetworzonych zadaniach na sekundę.
+\end{enumerate}
+
+\end{document}
